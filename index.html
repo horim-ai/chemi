@@ -1,0 +1,1371 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>화학 원소 주기율표 시뮬레이터 & 게임</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome (for icons) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap');
+        
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+        }
+
+        /* Element Group Neon Colors */
+        .reactive-nonmetals { background-color: rgba(34, 197, 94, 0.2); border: 1px solid rgba(34, 197, 94, 0.6); }
+        .noble-gases { background-color: rgba(168, 85, 247, 0.2); border: 1px solid rgba(168, 85, 247, 0.6); }
+        .alkali-metals { background-color: rgba(239, 68, 68, 0.2); border: 1px solid rgba(239, 68, 68, 0.6); }
+        .alkaline-earth-metals { background-color: rgba(249, 115, 22, 0.2); border: 1px solid rgba(249, 115, 22, 0.6); }
+        .metalloids { background-color: rgba(234, 179, 8, 0.2); border: 1px solid rgba(234, 179, 8, 0.6); }
+        .post-transition-metals { background-color: rgba(20, 184, 166, 0.2); border: 1px solid rgba(20, 184, 166, 0.6); }
+        .transition-metals { background-color: rgba(59, 130, 246, 0.2); border: 1px solid rgba(59, 130, 246, 0.6); }
+        .lanthanides { background-color: rgba(236, 72, 153, 0.2); border: 1px solid rgba(236, 72, 153, 0.6); }
+        .actinides { background-color: rgba(244, 63, 94, 0.2); border: 1px solid rgba(244, 63, 94, 0.6); }
+        .unknown { background-color: rgba(148, 163, 184, 0.2); border: 1px solid rgba(148, 163, 184, 0.6); }
+
+        /* Hover glows */
+        .element-card {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .element-card:hover {
+            transform: scale(1.08) translateY(-2px);
+            z-index: 30;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.4), 0 0 12px currentColor;
+            cursor: pointer;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e293b;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+
+        /* Animation for Bohr Atom */
+        @keyframes rotate-clockwise {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        @keyframes rotate-counter {
+            from { transform: rotate(360deg); }
+            to { transform: rotate(0deg); }
+        }
+        .orbit-rotate-1 { animation: rotate-clockwise 8s linear infinite; }
+        .orbit-rotate-2 { animation: rotate-counter 12s linear infinite; }
+        .orbit-rotate-3 { animation: rotate-clockwise 16s linear infinite; }
+        .orbit-rotate-4 { animation: rotate-counter 20s linear infinite; }
+
+        /* Grid specific utilities for Period Table layout */
+        .grid-cols-18 {
+            grid-template-columns: repeat(18, minmax(0, 1fr));
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between overflow-x-hidden">
+
+    <!-- Header Navigation -->
+    <header class="bg-slate-900 border-b border-slate-800 px-6 py-4 sticky top-0 z-40 shadow-lg">
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="p-2.5 bg-indigo-600 rounded-xl text-white shadow-indigo-500/30 shadow-lg">
+                    <i class="fa-solid fa-atom text-2xl animate-spin" style="animation-duration: 6s;"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl md:text-2xl font-black tracking-wider bg-clip-text text-transparent bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-400">
+                        ELEMENTAL MASTERS
+                    </h1>
+                    <p class="text-xs text-slate-400 font-medium">원소 주기율표 시뮬레이터 & 게임</p>
+                </div>
+            </div>
+            
+            <!-- Navigation Tabs -->
+            <nav class="flex bg-slate-950 p-1.5 rounded-xl border border-slate-800 gap-1">
+                <button onclick="switchTab('explore')" id="tab-explore" class="tab-btn active px-4 py-2 rounded-lg text-sm font-semibold transition-all duration-300 bg-indigo-600 text-white">
+                    <i class="fa-solid fa-compass mr-1.5"></i> 원소 탐험
+                </button>
+                <button onclick="switchTab('quiz')" id="tab-quiz" class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold text-slate-400 hover:text-white transition-all duration-300">
+                    <i class="fa-solid fa-circle-question mr-1.5"></i> 원소 퀴즈
+                </button>
+                <button onclick="switchTab('puzzle')" id="tab-puzzle" class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold text-slate-400 hover:text-white transition-all duration-300">
+                    <i class="fa-solid fa-puzzle-piece mr-1.5"></i> 퍼즐 맞추기
+                </button>
+                <button onclick="switchTab('lab')" id="tab-lab" class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold text-slate-400 hover:text-white transition-all duration-300">
+                    <i class="fa-solid fa-flask mr-1.5"></i> 화학 실험실
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-grow max-w-7xl w-full mx-auto p-4 md:p-6">
+        
+        <!-- ==================== TAB 1: EXPLORE (PERIODIC TABLE) ==================== -->
+        <section id="content-explore" class="tab-content transition-opacity duration-300">
+            <!-- Legend / Category filter -->
+            <div class="mb-6 flex flex-wrap gap-2 justify-center bg-slate-900/60 p-4 rounded-2xl border border-slate-800">
+                <button onclick="filterCategory('all')" class="category-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 transition border border-slate-700">전체보기</button>
+                <button onclick="filterCategory('reactive-nonmetals')" class="category-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold reactive-nonmetals hover:brightness-125 transition">반응성 비금속</button>
+                <button onclick="filterCategory('noble-gases')" class="category-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold noble-gases hover:brightness-125 transition">비활성 기체</button>
+                <button onclick="filterCategory('alkali-metals')" class="category-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold alkali-metals hover:brightness-125 transition">알칼리 금속</button>
+                <button onclick="filterCategory('alkaline-earth-metals')" class="category-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold alkaline-earth-metals hover:brightness-125 transition">알칼리 토금속</button>
+                <button onclick="filterCategory('metalloids')" class="category-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold metalloids hover:brightness-125 transition">준금속</button>
+                <button onclick="filterCategory('post-transition-metals')" class="category-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold post-transition-metals hover:brightness-125 transition">전이후 금속</button>
+                <button onclick="filterCategory('transition-metals')" class="category-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition-metals hover:brightness-125 transition">전이 금속</button>
+                <button onclick="filterCategory('lanthanides')" class="category-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold lanthanides hover:brightness-125 transition">란타넘족</button>
+                <button onclick="filterCategory('actinides')" class="category-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold actinides hover:brightness-125 transition">악티늄족</button>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+                <!-- Periodic Table Grid Container -->
+                <div class="lg:col-span-3 overflow-x-auto bg-slate-950 p-4 md:p-6 rounded-3xl border border-slate-800 shadow-2xl">
+                    <div class="min-w-[900px]">
+                        <!-- Interactive Board -->
+                        <div id="periodic-board" class="grid grid-cols-18 gap-1.5">
+                            <!-- JS will inject element cells here -->
+                        </div>
+
+                        <!-- Lanthanides & Actinides separated bottom rows -->
+                        <div class="mt-8 pt-6 border-t border-slate-800">
+                            <div id="lanthanides-row" class="grid grid-cols-18 gap-1.5">
+                                <!-- JS will inject lanthanide cells -->
+                            </div>
+                            <div id="actinides-row" class="grid grid-cols-18 gap-1.5 mt-1.5">
+                                <!-- JS will inject actinide cells -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Element Detail Panel / Inspector -->
+                <div class="lg:col-span-1 flex flex-col gap-6">
+                    <!-- Quick Search & Element Inspector -->
+                    <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5 shadow-xl">
+                        <h3 class="text-lg font-bold mb-4 flex items-center gap-2">
+                            <i class="fa-solid fa-magnifying-glass text-indigo-400"></i> 원소 상세 검색
+                        </h3>
+                        <div class="relative mb-5">
+                            <input id="element-search-input" oninput="searchElement(this.value)" type="text" placeholder="원소 기호, 한글 또는 영어 이름 입력..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition">
+                            <div id="search-dropdown" class="absolute left-0 right-0 top-12 bg-slate-950 border border-slate-800 rounded-xl mt-1 max-h-40 overflow-y-auto hidden z-50 shadow-2xl">
+                                <!-- Search results dropdown -->
+                            </div>
+                        </div>
+
+                        <!-- Info Display Panel -->
+                        <div id="inspector-panel" class="transition-all duration-300">
+                            <!-- Dynamic Content injected by JS -->
+                            <div class="text-center py-12 text-slate-500">
+                                <i class="fa-solid fa-atom text-5xl mb-4 animate-pulse"></i>
+                                <p class="text-sm">주기율표의 원소를 클릭하거나 검색하시면 상세한 화학적 구조와 정보를 탐구할 수 있습니다.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Bohr Model Visualization Panel -->
+                    <div id="bohr-model-panel" class="bg-slate-900 border border-slate-800 rounded-3xl p-5 shadow-xl hidden">
+                        <h3 class="text-sm font-bold tracking-wider text-slate-400 uppercase mb-4 flex items-center gap-2">
+                            <i class="fa-solid fa-circle-nodes text-indigo-400"></i> 보어 모형 시각화
+                        </h3>
+                        <div class="flex flex-col items-center justify-center p-4 bg-slate-950 rounded-2xl border border-slate-800/80 min-h-[250px]">
+                            <!-- SVG Bohr Atom Generator -->
+                            <div id="bohr-canvas" class="w-full flex items-center justify-center">
+                                <!-- Generated Dynamic SVGs -->
+                            </div>
+                            <div id="electron-configuration-text" class="mt-4 text-xs font-mono text-slate-400"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 2: QUIZ GAME ==================== -->
+        <section id="content-quiz" class="tab-content hidden transition-opacity duration-300">
+            <div class="max-w-3xl mx-auto bg-slate-900 border border-slate-800 rounded-3xl p-6 md:p-8 shadow-2xl">
+                <!-- Quiz Lobby -->
+                <div id="quiz-lobby" class="text-center py-8">
+                    <div class="inline-flex p-4 bg-purple-500/10 rounded-3xl border border-purple-500/20 text-purple-400 mb-6">
+                        <i class="fa-solid fa-graduation-cap text-6xl"></i>
+                    </div>
+                    <h2 class="text-3xl font-black mb-3">화학 원소 맞추기 마스터</h2>
+                    <p class="text-slate-400 max-w-md mx-auto mb-8">주어지는 힌트를 보고, 주기율표 원소의 기호나 한글 이름을 맞추는 서바이벌 퀴즈 게임입니다. 총 10문제를 풀어 화학 지식을 완성해 보세요!</p>
+                    <button onclick="startQuiz()" class="px-8 py-4 bg-indigo-600 hover:bg-indigo-500 font-bold rounded-2xl shadow-lg shadow-indigo-500/20 hover:scale-105 transition active:scale-95 text-lg">
+                        <i class="fa-solid fa-play mr-2"></i> 퀴즈 시작하기
+                    </button>
+                </div>
+
+                <!-- Quiz Playing Area -->
+                <div id="quiz-play" class="hidden">
+                    <div class="flex items-center justify-between mb-6 pb-4 border-b border-slate-800">
+                        <div class="flex items-center gap-3">
+                            <span class="text-xs font-bold uppercase tracking-widest px-3 py-1 bg-indigo-500/10 border border-indigo-500/20 rounded-full text-indigo-400">문제 <span id="quiz-index">1</span>/10</span>
+                            <span class="text-xs font-bold uppercase tracking-widest px-3 py-1 bg-emerald-500/10 border border-emerald-500/20 rounded-full text-emerald-400">점수: <span id="quiz-score">0</span>점</span>
+                        </div>
+                        <div class="text-amber-400 font-mono font-bold text-lg flex items-center gap-1.5">
+                            <i class="fa-solid fa-clock"></i> <span id="quiz-timer">20</span>초
+                        </div>
+                    </div>
+
+                    <!-- Question Card -->
+                    <div class="bg-slate-950 p-6 rounded-2xl border border-slate-800 mb-6">
+                        <h3 class="text-slate-400 text-sm font-bold uppercase tracking-wider mb-3">어떤 원소에 대한 설명일까요?</h3>
+                        <p id="quiz-clue" class="text-lg md:text-xl font-bold text-white leading-relaxed"></p>
+                    </div>
+
+                    <!-- Options Grid -->
+                    <div id="quiz-options" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <!-- 4 choices will be dynamically created here -->
+                    </div>
+                </div>
+
+                <!-- Quiz Results -->
+                <div id="quiz-result" class="hidden text-center py-8">
+                    <div class="inline-flex p-4 bg-emerald-500/10 rounded-3xl border border-emerald-500/20 text-emerald-400 mb-6">
+                        <i class="fa-solid fa-award text-7xl"></i>
+                    </div>
+                    <h2 class="text-3xl font-black mb-1">퀴즈 완료!</h2>
+                    <p class="text-slate-400 mb-6" id="quiz-result-message"></p>
+                    <div class="bg-slate-950 p-6 rounded-2xl border border-slate-800 max-w-sm mx-auto mb-8">
+                        <div class="text-slate-500 text-xs uppercase font-bold tracking-widest mb-1">최종 획득 점수</div>
+                        <div class="text-5xl font-black text-indigo-400"><span id="quiz-final-score">0</span> / 100</div>
+                    </div>
+                    <div class="flex gap-4 justify-center">
+                        <button onclick="startQuiz()" class="px-6 py-3 bg-indigo-600 hover:bg-indigo-500 font-bold rounded-xl transition">다시 도전</button>
+                        <button onclick="switchTab('explore')" class="px-6 py-3 bg-slate-800 hover:bg-slate-700 font-bold rounded-xl transition">주기율표로 돌아가기</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 3: PUZZLE GAME (DRAG & DROP) ==================== -->
+        <section id="content-puzzle" class="tab-content hidden transition-opacity duration-300">
+            <div class="max-w-5xl mx-auto bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl">
+                <!-- Puzzle Lobby -->
+                <div id="puzzle-lobby" class="text-center py-8">
+                    <div class="inline-flex p-4 bg-orange-500/10 rounded-3xl border border-orange-500/20 text-orange-400 mb-6">
+                        <i class="fa-solid fa-puzzle-piece text-6xl"></i>
+                    </div>
+                    <h2 class="text-3xl font-black mb-3">주기율표 빈칸 채우기 퍼즐</h2>
+                    <p class="text-slate-400 max-w-lg mx-auto mb-8">주기율표에서 빠진 핵심 15개 원소를 무작위로 제공받습니다. 정확한 주기와 족을 찾아 알맞은 빈칸에 원소를 배치해 보세요. 제한시간 내에 빠르게 맞출수록 고득점!</p>
+                    <button onclick="startPuzzle()" class="px-8 py-4 bg-orange-500 hover:bg-orange-400 font-bold rounded-2xl shadow-lg shadow-orange-500/20 hover:scale-105 transition active:scale-95 text-lg">
+                        <i class="fa-solid fa-gamepad mr-2"></i> 퍼즐 시작하기
+                    </button>
+                </div>
+
+                <!-- Puzzle Play Zone -->
+                <div id="puzzle-play" class="hidden flex flex-col md:flex-row gap-6">
+                    <!-- Left: Mini Interactive Puzzle Board -->
+                    <div class="w-full md:w-3/4 bg-slate-950 p-4 rounded-2xl border border-slate-800 overflow-x-auto">
+                        <div class="min-w-[650px]">
+                            <div class="flex justify-between items-center mb-4">
+                                <span class="text-xs font-bold uppercase tracking-widest px-3 py-1 bg-orange-500/10 border border-orange-500/20 rounded-full text-orange-400">빈칸 퍼즐 맵</span>
+                                <div class="text-right text-slate-400 text-xs">알맞은 원소를 선택한 뒤 빈칸(물음표 <i class="fa-regular fa-circle-question"></i>) 타일을 클릭하세요.</div>
+                            </div>
+                            <div id="puzzle-grid" class="grid grid-cols-18 gap-1">
+                                <!-- Grid structure will mimic Periodic table but with clickable empty spots -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right: Element Selector Shelf -->
+                    <div class="w-full md:w-1/4 flex flex-col gap-4">
+                        <div class="bg-slate-950 p-4 rounded-2xl border border-slate-800 flex-grow">
+                            <div class="flex justify-between items-center mb-3">
+                                <span class="text-xs font-bold uppercase tracking-widest text-slate-400">장착할 원소 보관함</span>
+                                <div class="text-orange-400 font-mono font-bold text-sm" id="puzzle-timer-el"><i class="fa-solid fa-clock"></i> 60s</div>
+                            </div>
+                            <p class="text-xs text-slate-500 mb-4">원소 카드를 선택한 후, 왼쪽 퍼즐판의 올바른 노란색 점선 빈칸을 누르세요.</p>
+                            
+                            <div id="puzzle-deck" class="grid grid-cols-3 gap-2 max-h-[250px] md:max-h-[380px] overflow-y-auto p-1 bg-slate-900 rounded-xl border border-slate-800">
+                                <!-- Interactive Elements to pick up -->
+                            </div>
+                        </div>
+
+                        <div class="bg-slate-950 p-4 rounded-2xl border border-slate-800">
+                            <div class="text-xs text-slate-400 font-bold mb-2">진행 상태</div>
+                            <div class="w-full bg-slate-800 rounded-full h-3.5 mb-2 overflow-hidden">
+                                <div id="puzzle-progress-bar" class="bg-gradient-to-r from-orange-500 to-amber-400 h-3.5 rounded-full" style="width: 0%"></div>
+                            </div>
+                            <div class="flex justify-between text-xs text-slate-500 font-mono">
+                                <span>성공: <span id="puzzle-success-count">0</span> / 15</span>
+                                <span>점수: <span id="puzzle-score-val">0</span></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Puzzle Results -->
+                <div id="puzzle-result" class="hidden text-center py-8">
+                    <div class="inline-flex p-4 bg-orange-500/10 rounded-3xl border border-orange-500/20 text-orange-400 mb-6">
+                        <i class="fa-solid fa-flag-checkered text-7xl animate-bounce"></i>
+                    </div>
+                    <h2 class="text-3xl font-black mb-1">퍼즐 완수!</h2>
+                    <p class="text-slate-400 mb-6" id="puzzle-result-message"></p>
+                    <div class="bg-slate-950 p-6 rounded-2xl border border-slate-800 max-w-sm mx-auto mb-8">
+                        <div class="text-slate-500 text-xs uppercase font-bold tracking-widest mb-1">최종 획득 점수</div>
+                        <div class="text-5xl font-black text-orange-400"><span id="puzzle-final-score">0</span></div>
+                    </div>
+                    <div class="flex gap-4 justify-center">
+                        <button onclick="startPuzzle()" class="px-6 py-3 bg-orange-500 hover:bg-orange-400 font-bold rounded-xl transition">새 퍼즐 플레이</button>
+                        <button onclick="switchTab('explore')" class="px-6 py-3 bg-slate-800 hover:bg-slate-700 font-bold rounded-xl transition">주기율표로 돌아가기</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 4: CHEMISTRY LAB (COMPOUND CRAFTER) ==================== -->
+        <section id="content-lab" class="tab-content hidden transition-opacity duration-300">
+            <div class="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Lab Cabinet (Select elements) -->
+                <div class="lg:col-span-1 bg-slate-900 border border-slate-800 rounded-3xl p-5 shadow-xl">
+                    <h3 class="text-lg font-bold mb-4 flex items-center gap-2">
+                        <i class="fa-solid fa-box-open text-emerald-400"></i> 반응기 보관함 (원소 투입)
+                    </h3>
+                    <p class="text-xs text-slate-400 mb-4">원하는 원소를 클릭하여 비커에 담으세요. 원하는 조합을 모아 합성 버튼을 누르면 새로운 화합물이 생성됩니다.</p>
+                    
+                    <div class="bg-slate-950 p-3 rounded-2xl border border-slate-800 max-h-[400px] overflow-y-auto">
+                        <div id="lab-cabinet-grid" class="grid grid-cols-4 gap-2">
+                            <!-- Chemical source blocks added here by JS -->
+                        </div>
+                    </div>
+
+                    <div class="mt-4 p-4 bg-emerald-500/10 border border-emerald-500/20 rounded-2xl">
+                        <h4 class="text-xs font-bold text-emerald-400 mb-1.5"><i class="fa-solid fa-circle-info"></i> 합성 힌트 레시피</h4>
+                        <ul class="text-xs text-slate-300 space-y-1 list-disc list-inside">
+                            <li>$H_2O$ : 수소(H) 2개 + 산소(O) 1개 (물)</li>
+                            <li>$CO_2$ : 탄소(C) 1개 + 산소(O) 2개 (이산화탄소)</li>
+                            <li>$NaCl$ : 나트륨(Na) 1개 + 염소(Cl) 1개 (소금)</li>
+                            <li>$NH_3$ : 질소(N) 1개 + 수소(H) 3개 (암모니아)</li>
+                            <li>$CH_4$ : 탄소(C) 1개 + 수소(H) 4개 (메탄)</li>
+                            <li>$HCl$ : 수소(H) 1개 + 염소(Cl) 1개 (염산)</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Laboratory Reaction Flask & Beaker -->
+                <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-xl flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-6 pb-2 border-b border-slate-800">
+                            <h3 class="text-lg font-bold flex items-center gap-2">
+                                <i class="fa-solid fa-flask-vial text-emerald-400"></i> 분자 반응 비커 (Beaker)
+                            </h3>
+                            <button onclick="clearBeaker()" class="text-xs font-semibold px-3 py-1.5 bg-rose-500/10 border border-rose-500/20 text-rose-400 rounded-lg hover:bg-rose-500/20 transition">
+                                <i class="fa-solid fa-trash-can mr-1"></i> 비커 비우기
+                            </button>
+                        </div>
+
+                        <!-- Inside Beaker View -->
+                        <div class="bg-slate-950 rounded-2xl border-2 border-slate-800 p-8 min-h-[280px] flex flex-col items-center justify-center relative overflow-hidden">
+                            <!-- Fluid Background glow -->
+                            <div class="absolute -bottom-20 left-1/2 -translate-x-1/2 w-80 h-40 bg-emerald-500/10 rounded-full blur-3xl"></div>
+
+                            <!-- Empty Beaker placeholder -->
+                            <div id="beaker-empty-state" class="text-center text-slate-500 z-10">
+                                <i class="fa-solid fa-whiskey-glass text-6xl mb-3 animate-bounce"></i>
+                                <p class="text-sm font-medium">원소 보관함에서 원하는 원소를 담아 반응을 관찰하세요!</p>
+                            </div>
+
+                            <!-- Beaker Element Bubbles container -->
+                            <div id="beaker-elements" class="flex flex-wrap gap-4 justify-center items-center z-10 max-w-lg">
+                                <!-- Injected interactive floating elements inside beaker -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Action panel & Result -->
+                    <div class="mt-6 pt-4 border-t border-slate-800">
+                        <div class="flex flex-col md:flex-row items-center gap-4">
+                            <button onclick="craftCompound()" class="w-full md:w-auto px-8 py-3.5 bg-emerald-600 hover:bg-emerald-500 font-bold rounded-2xl shadow-lg shadow-emerald-500/20 hover:scale-105 active:scale-95 transition text-md">
+                                <i class="fa-solid fa-vial-virus mr-2"></i> 원소 결합 합성 반응 시작!
+                            </button>
+                            <div class="flex-grow w-full">
+                                <div id="lab-result-card" class="hidden bg-slate-950 border border-emerald-500/30 p-4 rounded-xl flex items-center gap-4">
+                                    <div class="p-3 bg-emerald-500/20 text-emerald-400 rounded-lg">
+                                        <i class="fa-solid fa-wand-magic-sparkles text-xl"></i>
+                                    </div>
+                                    <div>
+                                        <div class="text-xs text-slate-500 font-bold">합성 성공 화합물!</div>
+                                        <div class="text-lg font-black text-emerald-400" id="lab-compound-name">이산화탄소 (CO2)</div>
+                                        <p class="text-xs text-slate-300 mt-1" id="lab-compound-desc">우리 몸에서 내뱉는 대표적 기체 화합물입니다.</p>
+                                    </div>
+                                </div>
+                                <div id="lab-result-fail" class="hidden bg-slate-950 border border-rose-500/30 p-4 rounded-xl flex items-center gap-4">
+                                    <div class="p-3 bg-rose-500/20 text-rose-400 rounded-lg">
+                                        <i class="fa-solid fa-triangle-exclamation text-xl"></i>
+                                    </div>
+                                    <div>
+                                        <div class="text-xs text-slate-500 font-bold">화합물 결합 실패</div>
+                                        <div class="text-sm font-semibold text-slate-300">합성할 수 없는 조합이거나 데이터베이스에 존재하지 않는 화합물입니다.</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-slate-950 border-t border-slate-900 py-6 px-6 text-center text-xs text-slate-500 mt-12">
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
+            <p>&copy; 2026 Elemental Masters Interactive Project. All Rights Reserved.</p>
+            <div class="flex gap-4">
+                <a href="#" class="hover:text-indigo-400 transition">개인정보처리방침</a>
+                <a href="#" class="hover:text-indigo-400 transition">이용약관</a>
+                <a href="#" class="hover:text-indigo-400 transition">피드백 제출</a>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Custom Modal Popup (Alternative to alert()) -->
+    <div id="modal-container" class="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 hidden">
+        <div class="bg-slate-900 border border-slate-800 p-6 rounded-2xl max-w-sm w-full mx-4 shadow-2xl text-center">
+            <div id="modal-icon-wrapper" class="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 bg-indigo-500/10 text-indigo-400 text-3xl">
+                <i id="modal-icon" class="fa-solid fa-info"></i>
+            </div>
+            <h3 id="modal-title" class="text-lg font-bold mb-2">알림</h3>
+            <p id="modal-message" class="text-slate-400 text-sm mb-6"></p>
+            <button onclick="closeModal()" class="w-full py-2.5 bg-slate-800 hover:bg-slate-700 transition font-bold rounded-xl text-sm">확인</button>
+        </div>
+    </div>
+
+    <!-- Script Block containing Elements Database & Engines -->
+    <script>
+        // ==================== SYSTEM DATABASE ====================
+        const ELEMENTS_DB = [
+            { num: 1, sym: "H", name: "수소", eng: "Hydrogen", weight: 1.008, group: "reactive-nonmetals", period: 1, col: 1, shells: [1], desc: "우주에서 가장 가볍고 풍부한 원소입니다.", usage: "로켓 연료, 미래 청정 에너지원", valency: 1 },
+            { num: 2, sym: "He", name: "헬륨", eng: "Helium", weight: 4.0026, group: "noble-gases", period: 1, col: 18, shells: [2], desc: "매우 안정하며 풍선과 비행선 충전 기체로 사용됩니다.", usage: "파티 풍선 충전, 초저온 연구(액체 헬륨)", valency: 0 },
+            { num: 3, sym: "Li", name: "리튬", eng: "Lithium", weight: 6.94, group: "alkali-metals", period: 2, col: 1, shells: [2, 1], desc: "가장 가벼운 금속 원소로 현대 배터리의 핵심입니다.", usage: "스마트폰 및 전기차 리튬 이온 배터리", valency: 1 },
+            { num: 4, sym: "Be", name: "베릴륨", eng: "Beryllium", weight: 9.0122, group: "alkaline-earth-metals", period: 2, col: 2, shells: [2, 2], desc: "단단하고 매우 가벼워 우주항공 소재에 쓰입니다.", usage: "제임스 웹 우주망원경 반사경, 고강도 항공 합금", valency: 2 },
+            { num: 5, sym: "B", name: "붕소", eng: "Boron", weight: 10.81, group: "metalloids", period: 2, col: 13, shells: [2, 3], desc: "내열유리의 핵심 원료이며 준금속 원소입니다.", usage: "내열 유리(붕규산유리), 살충제, 세제", valency: 3 },
+            { num: 6, sym: "C", name: "탄소", eng: "Carbon", weight: 12.011, group: "reactive-nonmetals", period: 2, col: 14, shells: [2, 4], desc: "지구상의 모든 생명체를 이루는 가장 중요한 뼈대 원소입니다.", usage: "다이아몬드, 탄소 섬유, 연필심, 생물유기체", valency: 4 },
+            { num: 7, sym: "N", name: "질소", eng: "Nitrogen", weight: 14.007, group: "reactive-nonmetals", period: 2, col: 15, shells: [2, 5], desc: "지구 대기 성분의 약 78%를 구성하는 안정한 기체입니다.", usage: "질소 충전식 식품 보존, 액체 질소 급속 냉각", valency: 3 },
+            { num: 8, sym: "O", name: "산소", eng: "Oxygen", weight: 15.999, group: "reactive-nonmetals", period: 2, col: 16, shells: [2, 6], desc: "생명체의 호흡과 유기물의 연소에 필수적인 기체입니다.", usage: "환자용 산소호흡기, 로켓 산화제, 대기 구성", valency: 2 },
+            { num: 9, sym: "F", name: "플루오린", eng: "Fluorine", weight: 18.998, group: "reactive-nonmetals", period: 2, col: 17, shells: [2, 7], desc: "반응성이 가장 뛰어난 할로젠 원소입니다.", usage: "충치 예방 치약(불소), 에어컨 냉매", valency: 1 },
+            { num: 10, sym: "Ne", name: "네온", eng: "Neon", weight: 20.180, group: "noble-gases", period: 2, col: 18, shells: [2, 8], desc: "빛을 내는 네온사인 간판에 대표적으로 활용됩니다.", usage: "붉은빛의 광고판 네온사인, 고전압 경보기", valency: 0 },
+            { num: 11, sym: "Na", name: "나트륨", eng: "Sodium", weight: 22.990, group: "alkali-metals", period: 3, col: 1, shells: [2, 8, 1], desc: "물과 닿으면 폭발적으로 격렬히 반응하는 금속입니다.", usage: "소금(NaCl), 가로등용 네온 램프, 세포막 신호 전달", valency: 1 },
+            { num: 12, sym: "Mg", name: "마그네슘", eng: "Magnesium", weight: 24.305, group: "alkaline-earth-metals", period: 3, col: 2, shells: [2, 8, 2], desc: "우리 몸의 신경계 안정과 가볍고 강한 합금에 필수적입니다.", usage: "항공기 경량 합금, 조명탄, 약용 소화제 및 영양제", valency: 2 },
+            { num: 13, sym: "Al", name: "알루미늄", eng: "Aluminum", weight: 26.982, group: "post-transition-metals", period: 3, col: 13, shells: [2, 8, 3], desc: "녹이 잘 슬지 않는 매우 가벼운 은백색 금속입니다.", usage: "알루미늄 호일, 음료 캔, 항공기 기체 프레임", valency: 3 },
+            { num: 14, sym: "Si", name: "규소", eng: "Silicon", weight: 28.085, group: "metalloids", period: 3, col: 14, shells: [2, 8, 4], desc: "반도체 칩 제조의 가장 핵심 원료인 규사 모래의 주성분입니다.", usage: "컴퓨터 반도체 칩, 유리 제조, 인공지능 기기", valency: 4 },
+            { num: 15, sym: "P", name: "인", eng: "Phosphorus", weight: 30.974, group: "reactive-nonmetals", period: 3, col: 15, shells: [2, 8, 5], desc: "DNA 뼈대 구성과 성냥 머리에 붉은 인 형태로 쓰입니다.", usage: "성냥, 비료, 식물의 주요 세포 구성 성분", valency: 3 },
+            { num: 16, sym: "S", name: "황", eng: "Sulfur", weight: 32.06, group: "reactive-nonmetals", period: 3, col: 16, shells: [2, 8, 6], desc: "노란색을 띠는 고체 비금속으로 화약의 원료입니다.", usage: "고무 가황, 화약 제조, 화장품 및 의약품", valency: 2 },
+            { num: 17, sym: "Cl", name: "염소", eng: "Chlorine", weight: 35.45, group: "reactive-nonmetals", period: 3, col: 17, shells: [2, 8, 7], desc: "살균력이 매우 뛰어나 수영장 소독에 쓰이는 유독 기체입니다.", usage: "수돗물 및 수영장 소독제, 염화비닐(PVC) 합성", valency: 1 },
+            { num: 18, sym: "Ar", name: "아르곤", eng: "Argon", weight: 39.948, group: "noble-gases", period: 3, col: 18, shells: [2, 8, 8], desc: "백열전구 수명을 유지하기 위해 주입하는 안정한 질식성 기체입니다.", usage: "전구 내부 보호 기체, 용접 보호용 비활성 아크 가스", valency: 0 },
+            { num: 19, sym: "K", name: "칼륨", eng: "Potassium", weight: 39.098, group: "alkali-metals", period: 4, col: 1, shells: [2, 8, 8, 1], desc: "체내 삼투압 조절 및 신경 신호 전달에 중요하며 바나나에 많습니다.", usage: "체내 전해질 충전, 화학 비료, 무수 알칼리 시약", valency: 1 },
+            { num: 20, sym: "Ca", name: "칼슘", eng: "Calcium", weight: 40.078, group: "alkaline-earth-metals", period: 4, col: 2, shells: [2, 8, 8, 2], desc: "뼈와 치아를 이루는 주요 구성 성분입니다.", usage: "콘크리트 시멘트, 제설용 염화칼슘, 건강 영양제", valency: 2 },
+            
+            // Representative transition metals for rich content
+            { num: 26, sym: "Fe", name: "철", eng: "Iron", weight: 55.845, group: "transition-metals", period: 4, col: 8, shells: [2, 8, 14, 2], desc: "가장 친숙하고 대중적인 문명을 개척한 금속 원소입니다.", usage: "건축용 강철 프레임, 기차 레일, 자동차 부품", valency: 2 },
+            { num: 29, sym: "Cu", name: "구리", eng: "Copper", weight: 63.546, group: "transition-metals", period: 4, col: 11, shells: [2, 8, 18, 1], desc: "전기 전도성이 탁월하여 전선에 가장 많이 사용됩니다.", usage: "송전 케이블 전선, 청동 합금 공예품", valency: 2 },
+            { num: 30, sym: "Zn", name: "아연", eng: "Zinc", weight: 65.38, group: "transition-metals", period: 4, col: 12, shells: [2, 8, 18, 2], desc: "철의 부식을 방지하기 위한 아연도금에 널리 활용됩니다.", usage: "도금 코팅제, 건전지 음극판, 면역력 영양 성분", valency: 2 },
+            { num: 47, sym: "Ag", name: "은", eng: "Silver", weight: 107.87, group: "transition-metals", period: 5, col: 11, shells: [2, 8, 18, 18, 1], desc: "금속 중 전기 및 열 전도율이 가장 뛰어난 아름다운 보석입니다.", usage: "귀금속, 고성능 전자기 회로 패치, 치과 합금", valency: 1 },
+            { num: 79, sym: "Au", name: "금", eng: "Gold", weight: 196.97, group: "transition-metals", period: 6, col: 11, shells: [2, 8, 18, 32, 18, 1], desc: "인류 역사상 가장 화려한 광택을 지녔으며 부식이 전혀 되지 않는 안전한 귀금속입니다.", usage: "화폐 대체재 귀금속, 고성능 반도체 전극 연결선", valency: 1 },
+            
+            // Lanthanide & Actinide representative
+            { num: 57, sym: "La", name: "란타넘", eng: "Lanthanum", weight: 138.91, group: "lanthanides", period: 6, col: 3, shells: [2, 8, 18, 18, 9, 2], desc: "하이브리드 차량과 고급 카메라 렌즈 등에 쓰이는 희토류 원소입니다.", usage: "특수 광학 유리의 굴절률 조정제, 정밀 카메라 렌즈", valency: 3 },
+            { num: 92, sym: "U", name: "우라늄", eng: "Uranium", weight: 238.03, group: "actinides", period: 7, col: 3, shells: [2, 8, 18, 32, 21, 9, 2], desc: "핵분열 시 막대한 에너지를 뿜어내어 원자력 발전소 주 연료가 됩니다.", usage: "원자력 발전 연료, 방사선 동위원소 원료", valency: 6 }
+        ];
+
+        // Group Names localization mapping
+        const GROUP_LABELS = {
+            "reactive-nonmetals": "반응성 비금속",
+            "noble-gases": "비활성 기체",
+            "alkali-metals": "알칼리 금속",
+            "alkaline-earth-metals": "알칼리 토금속",
+            "metalloids": "준금속",
+            "post-transition-metals": "전이후 금속",
+            "transition-metals": "전이 금속",
+            "lanthanides": "란타넘족",
+            "actinides": "악티늄족",
+            "unknown": "미분류"
+        };
+
+        // Compounds recipes for the Alchemy Laboratory
+        const LAB_RECIPES = [
+            { id: "H2O", name: "물 (Water)", formula: "H₂O", elements: { "H": 2, "O": 1 }, desc: "생명 현상 유지에 가장 핵심적인 무색무취의 청정 화합물입니다." },
+            { id: "CO2", name: "이산화탄소 (Carbon Dioxide)", formula: "CO₂", elements: { "C": 1, "O": 2 }, desc: "호흡 시 배출되거나 온실 가스로 작용하며, 식물의 광합성에 꼭 필요합니다." },
+            { id: "NaCl", name: "소금 (Sodium Chloride)", formula: "NaCl", elements: { "Na": 1, "Cl": 1 }, desc: "생물이 생명을 지탱하기 위해 필수로 섭취해야 할 가장 흔한 조미 화합물입니다." },
+            { id: "NH3", name: "암모니아 (Ammonia)", formula: "NH₃", elements: { "N": 1, "H": 3 }, desc: "질소 비료와 플라스틱 합성에 아주 광범위하게 쓰이며 강한 자극성 기체입니다." },
+            { id: "CH4", name: "메탄 (Methane)", formula: "CH₄", elements: { "C": 1, "H": 4 }, desc: "액화천연가스(LNG)의 대표적 주성분이며 강력한 열원 에너지를 지닙니다." },
+            { id: "HCl", name: "염산 (Hydrochloric Acid)", formula: "HCl", elements: { "H": 1, "Cl": 1 }, desc: "위장에서 분비되는 강한 강산성 소화 성분이자 기초 화합물 합성의 모체입니다." },
+            { id: "Al2O3", name: "산화알루미늄 (Alumina)", formula: "Al₂O₃", elements: { "Al": 2, "O": 3 }, desc: "알루미늄의 대표적 산화물로, 천연석 루비와 사파이어의 골격을 이룹니다." },
+            { id: "SiO2", name: "이산화규소 (Silica)", formula: "SiO₂", elements: { "Si": 1, "O": 2 }, desc: "모래, 유리, 그리고 석영 광석의 핵심 성분으로 지구 지각의 큰 축입니다." },
+            { id: "LiF", name: "불화리튬 (Lithium Fluoride)", formula: "LiF", elements: { "Li": 1, "F": 1 }, desc: "특수한 고분해능 선명 렌즈나 가공 장비에 널리 활용되는 불화화합물입니다." },
+            { id: "BeO", name: "산화베릴륨 (Beryllia)", formula: "BeO", elements: { "Be": 1, "O": 1 }, desc: "열전도율이 대단히 높으면서 전기 전도가 안 되는 우수한 특수 세라믹 소재입니다." }
+        ];
+
+        // ==================== APP STATE ====================
+        let activeTab = 'explore';
+        let currentSelectedElement = null;
+        
+        // Quiz state
+        let quizTimer = null;
+        let quizTimeRemaining = 20;
+        let quizScore = 0;
+        let quizCurrentIndex = 0;
+        let quizAnswerKey = null;
+        let quizQuestions = [];
+
+        // Puzzle state
+        let puzzleTimer = null;
+        let puzzleTimeRemaining = 90;
+        let puzzleScore = 0;
+        let puzzleSelectedElement = null; // picked from deck
+        let puzzleDeckElements = [];
+        let puzzleTargetSlots = []; // elements that represent the holes
+
+        // Lab state
+        let beakerElementsList = []; // Array of chemical symbols currently in the beaker
+
+        // ==================== INITIALIZATION ====================
+        window.onload = function() {
+            renderPeriodicTable();
+            switchTab('explore');
+            setupSearchSystem();
+            renderCabinet();
+        };
+
+        // ==================== NAVIGATION TABS ====================
+        function switchTab(tabId) {
+            // Stop timers if switching tabs
+            clearInterval(quizTimer);
+            clearInterval(puzzleTimer);
+
+            // Hide all tabs
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('bg-indigo-600', 'text-white');
+                btn.classList.add('text-slate-400', 'hover:text-white');
+            });
+
+            // Show target tab
+            document.getElementById(`content-${tabId}`).classList.remove('hidden');
+            
+            // Adjust button highlight
+            const targetBtn = document.getElementById(`tab-${tabId}`);
+            if (targetBtn) {
+                targetBtn.classList.add('bg-indigo-600', 'text-white');
+                targetBtn.classList.remove('text-slate-400', 'hover:text-white');
+            }
+
+            activeTab = tabId;
+
+            // Trigger reset for respective games when entering tabs
+            if (tabId === 'quiz') {
+                resetQuiz();
+            } else if (tabId === 'puzzle') {
+                resetPuzzle();
+            } else if (tabId === 'lab') {
+                clearBeaker();
+            }
+        }
+
+        // ==================== MODAL HELPERS ====================
+        function showModal(title, message, iconClass = "fa-info", iconColorClass = "text-indigo-400 bg-indigo-500/10") {
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-message').textContent = message;
+            
+            const iconWrapper = document.getElementById('modal-icon-wrapper');
+            iconWrapper.className = `w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 ${iconColorClass} text-3xl`;
+            
+            const icon = document.getElementById('modal-icon');
+            icon.className = `fa-solid ${iconClass}`;
+
+            document.getElementById('modal-container').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('modal-container').classList.add('hidden');
+        }
+
+        // ==================== TAB 1: EXPLORE SYSTEM ====================
+        function renderPeriodicTable() {
+            const board = document.getElementById('periodic-board');
+            const lRow = document.getElementById('lanthanides-row');
+            const aRow = document.getElementById('actinides-row');
+            
+            board.innerHTML = '';
+            lRow.innerHTML = '';
+            aRow.innerHTML = '';
+
+            // We render a standard 7 period x 18 group grid
+            // Grid contains empty slots.
+            for (let row = 1; row <= 7; row++) {
+                for (let col = 1; col <= 18; col++) {
+                    const el = ELEMENTS_DB.find(x => x.period === row && x.col === col && x.group !== 'lanthanides' && x.group !== 'actinides');
+                    
+                    if (el) {
+                        board.appendChild(createElementCell(el));
+                    } else {
+                        // Empty spacer cell
+                        const spacer = document.createElement('div');
+                        // Lanthanides & Actinides indicators in the table
+                        if (row === 6 && col === 3) {
+                            spacer.className = "flex flex-col items-center justify-center border border-pink-500/30 bg-pink-500/10 text-pink-400 rounded-lg text-[9px] p-0.5 h-11 md:h-12 font-bold";
+                            spacer.textContent = "57-71";
+                        } else if (row === 7 && col === 3) {
+                            spacer.className = "flex flex-col items-center justify-center border border-rose-500/30 bg-rose-500/10 text-rose-400 rounded-lg text-[9px] p-0.5 h-11 md:h-12 font-bold";
+                            spacer.textContent = "89-103";
+                        } else {
+                            spacer.className = "opacity-0 select-none pointer-events-none";
+                        }
+                        board.appendChild(spacer);
+                    }
+                }
+            }
+
+            // Fill separate Lanthanides (La-71, we have 57 La)
+            // Add a leading empty spacer to align with Period board col 4
+            for (let i = 0; i < 3; i++) {
+                const spacer = document.createElement('div');
+                spacer.className = "opacity-0 select-none pointer-events-none";
+                lRow.appendChild(spacer);
+                aRow.appendChild(spacer.cloneNode(true));
+            }
+
+            // Fill actual elements
+            ELEMENTS_DB.forEach(el => {
+                if (el.group === 'lanthanides') {
+                    lRow.appendChild(createElementCell(el));
+                } else if (el.group === 'actinides') {
+                    aRow.appendChild(createElementCell(el));
+                }
+            });
+        }
+
+        function createElementCell(el, isPuzzle = false) {
+            const cell = document.createElement('div');
+            cell.id = isPuzzle ? `puzzle-cell-${el.num}` : `el-cell-${el.num}`;
+            cell.className = `element-card flex flex-col justify-between p-1 rounded-lg text-left h-11 md:h-12 text-slate-100 ${el.group}`;
+            cell.setAttribute('data-category', el.group);
+            cell.style.color = getGlowColor(el.group);
+            
+            // Standard explorer behavior
+            if (!isPuzzle) {
+                cell.onclick = () => selectElement(el);
+            }
+
+            cell.innerHTML = `
+                <div class="flex justify-between items-center text-[8px] md:text-[9px] font-mono leading-none">
+                    <span class="text-slate-400 font-semibold">${el.num}</span>
+                    <span class="text-[6px] text-slate-500 hidden md:inline">${el.weight.toFixed(2)}</span>
+                </div>
+                <div class="text-center font-black text-xs md:text-sm tracking-tight leading-none text-slate-100">${el.sym}</div>
+                <div class="text-[7px] text-center font-bold truncate text-slate-300 leading-none">${el.name}</div>
+            `;
+            return cell;
+        }
+
+        function getGlowColor(group) {
+            switch(group) {
+                case 'reactive-nonmetals': return '#4ade80';
+                case 'noble-gases': return '#c084fc';
+                case 'alkali-metals': return '#f87171';
+                case 'alkaline-earth-metals': return '#fb923c';
+                case 'metalloids': return '#facc15';
+                case 'post-transition-metals': return '#2dd4bf';
+                case 'transition-metals': return '#60a5fa';
+                case 'lanthanides': return '#f472b6';
+                case 'actinides': return '#fb7185';
+                default: return '#94a3b8';
+            }
+        }
+
+        // Category Filter
+        function filterCategory(cat) {
+            // Update button states
+            document.querySelectorAll('.category-filter-btn').forEach(btn => {
+                btn.classList.remove('ring-2', 'ring-white', 'ring-offset-2', 'ring-offset-slate-900');
+            });
+
+            const activeBtn = Array.from(document.querySelectorAll('.category-filter-btn')).find(b => b.textContent.includes(GROUP_LABELS[cat] || '전체'));
+            if (activeBtn) activeBtn.classList.add('ring-2', 'ring-white');
+
+            // Toggle element card opacity
+            document.querySelectorAll('.element-card').forEach(card => {
+                const group = card.getAttribute('data-category');
+                if (cat === 'all' || group === cat) {
+                    card.style.opacity = "1";
+                    card.style.filter = "grayscale(0%)";
+                } else {
+                    card.style.opacity = "0.2";
+                    card.style.filter = "grayscale(80%)";
+                }
+            });
+        }
+
+        // Element Detail Panel Display
+        function selectElement(el) {
+            currentSelectedElement = el;
+            
+            // Highlight target cell inside table
+            document.querySelectorAll('.element-card').forEach(c => c.classList.remove('ring-2', 'ring-white'));
+            const cell = document.getElementById(`el-cell-${el.num}`);
+            if (cell) cell.classList.add('ring-2', 'ring-white');
+
+            const panel = document.getElementById('inspector-panel');
+            panel.innerHTML = `
+                <div class="text-center pb-4 mb-4 border-b border-slate-800">
+                    <div class="inline-block p-4 rounded-3xl ${el.group} mb-3" style="color: ${getGlowColor(el.group)};">
+                        <span class="block text-xs font-mono font-bold">번호: ${el.num}</span>
+                        <h2 class="text-4xl font-black my-1 text-white">${el.sym}</h2>
+                        <span class="text-sm font-bold block text-slate-100">${el.name} | ${el.eng}</span>
+                    </div>
+                    <span class="inline-block text-xs font-bold px-3 py-1 rounded-full ${el.group} text-slate-100">
+                        ${GROUP_LABELS[el.group]}
+                    </span>
+                </div>
+
+                <div class="space-y-3.5 text-sm">
+                    <div class="flex justify-between py-1 border-b border-slate-800/50">
+                        <span class="text-slate-500 font-medium">표준 원자량</span>
+                        <span class="font-mono text-slate-200">${el.weight} u</span>
+                    </div>
+                    <div class="flex justify-between py-1 border-b border-slate-800/50">
+                        <span class="text-slate-500 font-medium">주기 / 족</span>
+                        <span class="text-slate-200">${el.period}주기 / ${el.col}족</span>
+                    </div>
+                    <div class="flex justify-between py-1 border-b border-slate-800/50">
+                        <span class="text-slate-500 font-medium">최외각 전자가</span>
+                        <span class="font-mono text-indigo-400 font-bold">${el.valency} 개</span>
+                    </div>
+                    <div>
+                        <span class="text-slate-500 block font-medium mb-1">상세 특징</span>
+                        <p class="text-xs text-slate-300 bg-slate-950 p-2.5 rounded-lg leading-relaxed border border-slate-850">${el.desc}</p>
+                    </div>
+                    <div>
+                        <span class="text-slate-500 block font-medium mb-1">실생활 핵심 활용</span>
+                        <div class="flex gap-1.5 items-center text-xs text-indigo-300 bg-indigo-500/10 p-2.5 rounded-lg border border-indigo-500/20 font-bold">
+                            <i class="fa-solid fa-lightbulb"></i>
+                            <span>${el.usage}</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            // Draw Bohr Model Visual
+            drawBohrModel(el);
+        }
+
+        // Draw Bohr Atom Model inside SVG
+        function drawBohrModel(el) {
+            const container = document.getElementById('bohr-canvas');
+            const textEl = document.getElementById('electron-configuration-text');
+            document.getElementById('bohr-model-panel').classList.remove('hidden');
+
+            const shells = el.shells;
+            const shellCount = shells.length;
+            const maxRadius = 100;
+            const size = 220;
+            const center = size / 2;
+
+            let svgContent = `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">`;
+            
+            // 1. Draw glowing core nucleus
+            svgContent += `
+                <defs>
+                    <radialGradient id="core-glow" cx="50%" cy="50%" r="50%">
+                        <stop offset="0%" stop-color="#818cf8" stop-opacity="1"/>
+                        <stop offset="60%" stop-color="#4f46e5" stop-opacity="0.8"/>
+                        <stop offset="100%" stop-color="#413b93" stop-opacity="0"/>
+                    </radialGradient>
+                </defs>
+                <circle cx="${center}" cy="${center}" r="15" fill="url(#core-glow)" />
+                <text cx="${center}" cy="${center}" text-anchor="middle" y="${center + 4}" fill="#ffffff" font-size="9" font-weight="bold">${el.sym}</text>
+            `;
+
+            // 2. Draw electron shell orbits and electrons
+            shells.forEach((electrons, index) => {
+                const shellNum = index + 1;
+                // Calculate radius proportionally
+                const radius = 24 + (index * ((maxRadius - 24) / Math.max(shellCount - 1, 1)));
+                
+                // Draw orbit path line
+                svgContent += `
+                    <circle cx="${center}" cy="${center}" r="${radius}" fill="none" stroke="#334155" stroke-dasharray="3, 3" stroke-width="1.5" />
+                `;
+
+                // Calculate and draw revolving electrons
+                const orbitRotationClass = `orbit-rotate-${shellNum}`;
+                
+                // We enclose the electrons of this orbit in a rotating group for animations
+                svgContent += `<g class="${orbitRotationClass}" style="transform-origin: ${center}px ${center}px;">`;
+
+                for (let e = 0; e < electrons; e++) {
+                    const angle = (e * (2 * Math.PI)) / electrons;
+                    const ex = center + radius * Math.cos(angle);
+                    const ey = center + radius * Math.sin(angle);
+
+                    // Draw glowing electron point
+                    svgContent += `
+                        <circle cx="${ex}" cy="${ey}" r="4" fill="#a78bfa" stroke="#6d28d9" stroke-width="1" />
+                        <circle cx="${ex}" cy="${ey}" r="7" fill="#a78bfa" opacity="0.3" />
+                    `;
+                }
+
+                svgContent += `</g>`;
+            });
+
+            svgContent += `</svg>`;
+            container.innerHTML = svgContent;
+
+            // Generate Electron shell configurations formatting text
+            textEl.innerHTML = `전자 껍질 분포: <span class="text-indigo-400 font-bold">${shells.join(' ➔ ')}</span>`;
+        }
+
+        // Quick Search Engines
+        function setupSearchSystem() {
+            const input = document.getElementById('element-search-input');
+            const dropdown = document.getElementById('search-dropdown');
+
+            document.addEventListener('click', function(e) {
+                if (!input.contains(e.target) && !dropdown.contains(e.target)) {
+                    dropdown.classList.add('hidden');
+                }
+            });
+        }
+
+        function searchElement(val) {
+            const dropdown = document.getElementById('search-dropdown');
+            if (!val.trim()) {
+                dropdown.classList.add('hidden');
+                return;
+            }
+
+            const query = val.toLowerCase().trim();
+            const results = ELEMENTS_DB.filter(el => 
+                el.name.includes(query) || 
+                el.sym.toLowerCase().includes(query) || 
+                el.eng.toLowerCase().includes(query) || 
+                el.num.toString() === query
+            );
+
+            if (results.length > 0) {
+                dropdown.innerHTML = '';
+                results.forEach(el => {
+                    const row = document.createElement('div');
+                    row.className = "flex items-center justify-between px-4 py-2.5 hover:bg-slate-900 cursor-pointer text-sm border-b border-slate-900 transition";
+                    row.onclick = () => {
+                        selectElement(el);
+                        dropdown.classList.add('hidden');
+                        document.getElementById('element-search-input').value = el.name;
+                    };
+                    row.innerHTML = `
+                        <div class="flex items-center gap-2">
+                            <span class="font-mono text-xs text-indigo-400 bg-indigo-500/10 px-1.5 py-0.5 rounded">${el.num}</span>
+                            <span class="font-bold text-white">${el.sym}</span>
+                            <span class="text-slate-400 text-xs">${el.name} (${el.eng})</span>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-slate-600 text-xs"></i>
+                    `;
+                    dropdown.appendChild(row);
+                });
+                dropdown.classList.remove('hidden');
+            } else {
+                dropdown.innerHTML = `<div class="p-3 text-xs text-slate-500 text-center">일치하는 원소가 없습니다.</div>`;
+                dropdown.classList.remove('hidden');
+            }
+        }
+
+
+        // ==================== TAB 2: QUIZ GAME SYSTEM ====================
+        function resetQuiz() {
+            document.getElementById('quiz-lobby').classList.remove('hidden');
+            document.getElementById('quiz-play').classList.add('hidden');
+            document.getElementById('quiz-result').classList.add('hidden');
+            clearInterval(quizTimer);
+            quizScore = 0;
+            quizCurrentIndex = 0;
+        }
+
+        function startQuiz() {
+            document.getElementById('quiz-lobby').classList.add('hidden');
+            document.getElementById('quiz-result').classList.add('hidden');
+            document.getElementById('quiz-play').classList.remove('hidden');
+            
+            quizScore = 0;
+            quizCurrentIndex = 0;
+            
+            // Form a pool of 10 randomized questions from ELEMENTS_DB
+            quizQuestions = [...ELEMENTS_DB]
+                .sort(() => 0.5 - Math.random())
+                .slice(0, 10);
+
+            nextQuizQuestion();
+        }
+
+        function nextQuizQuestion() {
+            if (quizCurrentIndex >= 10) {
+                endQuiz();
+                return;
+            }
+
+            // Reset Timer
+            clearInterval(quizTimer);
+            quizTimeRemaining = 20;
+            document.getElementById('quiz-timer').textContent = quizTimeRemaining;
+            
+            quizTimer = setInterval(() => {
+                quizTimeRemaining--;
+                document.getElementById('quiz-timer').textContent = quizTimeRemaining;
+                if (quizTimeRemaining <= 0) {
+                    clearInterval(quizTimer);
+                    handleQuizAnswer(null); // Time out
+                }
+            }, 1000);
+
+            const targetElement = quizQuestions[quizCurrentIndex];
+            quizAnswerKey = targetElement.sym;
+
+            // Display Info
+            document.getElementById('quiz-index').textContent = quizCurrentIndex + 1;
+            document.getElementById('quiz-score').textContent = quizScore;
+            
+            // Build Question Clue
+            const hints = [
+                `이 원소는 ${GROUP_LABELS[targetElement.group]} 군에 속합니다.`,
+                `최외각 껍질에 전자가 ${targetElement.valency}개 존재합니다.`,
+                targetElement.desc,
+                `실생활 활용처: ${targetElement.usage}`
+            ];
+            document.getElementById('quiz-clue').innerHTML = hints.join("<br><span class='text-xs text-indigo-400 font-bold'>⚡</span> ");
+
+            // Build Answers (1 correct + 3 distractor)
+            const distractors = ELEMENTS_DB
+                .filter(x => x.sym !== quizAnswerKey)
+                .sort(() => 0.5 - Math.random())
+                .slice(0, 3);
+            
+            const options = [...distractors, targetElement].sort(() => 0.5 - Math.random());
+            const optionsContainer = document.getElementById('quiz-options');
+            optionsContainer.innerHTML = '';
+
+            options.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.className = "quiz-opt-btn flex justify-between items-center p-4 bg-slate-950 border border-slate-800 hover:border-indigo-500 rounded-xl font-bold text-left transition hover:bg-indigo-950/20";
+                btn.onclick = () => handleQuizAnswer(opt.sym);
+                btn.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <span class="w-8 h-8 rounded-lg flex items-center justify-center bg-slate-900 border border-slate-850 font-mono text-indigo-400">${opt.sym}</span>
+                        <span>${opt.name} (${opt.eng})</span>
+                    </div>
+                    <i class="fa-regular fa-circle text-slate-600"></i>
+                `;
+                optionsContainer.appendChild(btn);
+            });
+        }
+
+        function handleQuizAnswer(selectedSym) {
+            clearInterval(quizTimer);
+
+            const btns = document.querySelectorAll('.quiz-opt-btn');
+            btns.forEach(btn => {
+                btn.disabled = true; // disable clicks
+                const optSym = btn.querySelector('span').textContent;
+                
+                if (optSym === quizAnswerKey) {
+                    btn.classList.add('border-emerald-500', 'bg-emerald-950/20');
+                    btn.querySelector('i').className = "fa-solid fa-circle-check text-emerald-400";
+                } else if (optSym === selectedSym) {
+                    btn.classList.add('border-rose-500', 'bg-rose-950/20');
+                    btn.querySelector('i').className = "fa-solid fa-circle-xmark text-rose-400";
+                }
+            });
+
+            if (selectedSym === quizAnswerKey) {
+                quizScore += 10;
+                document.getElementById('quiz-score').textContent = quizScore;
+            }
+
+            // Move next after short delay
+            setTimeout(() => {
+                quizCurrentIndex++;
+                nextQuizQuestion();
+            }, 1800);
+        }
+
+        function endQuiz() {
+            document.getElementById('quiz-play').classList.add('hidden');
+            document.getElementById('quiz-result').classList.remove('hidden');
+            
+            document.getElementById('quiz-final-score').textContent = quizScore;
+
+            let feedback = "";
+            if (quizScore >= 90) {
+                feedback = "완벽합니다! 미래의 아인슈타인이자 퀴리 부인이 바로 여기에 계시는군요! 🥳";
+            } else if (quizScore >= 70) {
+                feedback = "대단히 훌륭합니다! 화학적 지식이 매우 준수하시네요. 조금만 더 해보면 만점입니다! 👍";
+            } else if (quizScore >= 40) {
+                feedback = "나쁘지 않은 도전입니다! 주기율표 탐색 탭을 사용해 조금 더 학습해보면 어떨까요? 📝";
+            } else {
+                feedback = "아쉬운 점수네요. 화학 원소 탐구 모드로 지식을 업그레이드하고 다시 도전해 보세요! 🦾";
+            }
+            document.getElementById('quiz-result-message').textContent = feedback;
+        }
+
+
+        // ==================== TAB 3: PUZZLE GAME SYSTEM ====================
+        function resetPuzzle() {
+            document.getElementById('puzzle-lobby').classList.remove('hidden');
+            document.getElementById('puzzle-play').classList.add('hidden');
+            document.getElementById('puzzle-result').classList.add('hidden');
+            clearInterval(puzzleTimer);
+            puzzleSelectedElement = null;
+        }
+
+        function startPuzzle() {
+            document.getElementById('puzzle-lobby').classList.add('hidden');
+            document.getElementById('puzzle-result').classList.add('hidden');
+            document.getElementById('puzzle-play').classList.remove('hidden');
+
+            puzzleScore = 0;
+            puzzleTimeRemaining = 90;
+            document.getElementById('puzzle-success-count').textContent = "0";
+            document.getElementById('puzzle-score-val').textContent = "0";
+            document.getElementById('puzzle-progress-bar').style.width = "0%";
+
+            // Select 15 target elements to hide and play with
+            puzzleTargetSlots = [...ELEMENTS_DB]
+                .sort(() => 0.5 - Math.random())
+                .slice(0, 15);
+
+            // Copy deck list to load onto the side shelf
+            puzzleDeckElements = [...puzzleTargetSlots].sort(() => 0.5 - Math.random());
+
+            renderPuzzleBoard();
+            renderPuzzleDeck();
+
+            // Start Timer
+            clearInterval(puzzleTimer);
+            document.getElementById('puzzle-timer-el').innerHTML = `<i class="fa-solid fa-clock"></i> ${puzzleTimeRemaining}s`;
+            puzzleTimer = setInterval(() => {
+                puzzleTimeRemaining--;
+                document.getElementById('puzzle-timer-el').innerHTML = `<i class="fa-solid fa-clock"></i> ${puzzleTimeRemaining}s`;
+                if (puzzleTimeRemaining <= 0) {
+                    endPuzzle(false); // Game over
+                }
+            }, 1000);
+        }
+
+        function renderPuzzleBoard() {
+            const grid = document.getElementById('puzzle-grid');
+            grid.innerHTML = '';
+
+            for (let row = 1; row <= 7; row++) {
+                for (let col = 1; col <= 18; col++) {
+                    const originalEl = ELEMENTS_DB.find(x => x.period === row && x.col === col && x.group !== 'lanthanides' && x.group !== 'actinides');
+                    
+                    if (originalEl) {
+                        const isHidden = puzzleTargetSlots.some(x => x.num === originalEl.num);
+                        
+                        if (isHidden) {
+                            // Empty hole container
+                            const hole = document.createElement('div');
+                            hole.id = `puzzle-hole-${originalEl.num}`;
+                            hole.className = "flex flex-col items-center justify-center border-2 border-dashed border-amber-500/50 bg-amber-500/5 text-amber-500 rounded-lg text-sm h-10 cursor-pointer hover:bg-amber-500/10 transition";
+                            hole.innerHTML = `<i class="fa-solid fa-question text-xs"></i>`;
+                            hole.onclick = () => placeElementInHole(originalEl);
+                            grid.appendChild(hole);
+                        } else {
+                            // Visible standard Element representation in mini size
+                            const cell = document.createElement('div');
+                            cell.className = `flex flex-col justify-center items-center rounded-lg text-slate-500 border border-slate-900 bg-slate-950 text-[9px] h-10 select-none opacity-40`;
+                            cell.innerHTML = `<span class="font-bold leading-none">${originalEl.sym}</span>`;
+                            grid.appendChild(cell);
+                        }
+                    } else {
+                        const spacer = document.createElement('div');
+                        spacer.className = "opacity-0 select-none pointer-events-none";
+                        grid.appendChild(spacer);
+                    }
+                }
+            }
+        }
+
+        function renderPuzzleDeck() {
+            const deck = document.getElementById('puzzle-deck');
+            deck.innerHTML = '';
+
+            if (puzzleDeckElements.length === 0) {
+                deck.innerHTML = `<div class="col-span-3 py-12 text-center text-xs text-slate-500">모든 원소를 배치 완료했습니다!</div>`;
+                return;
+            }
+
+            puzzleDeckElements.forEach(el => {
+                const card = document.createElement('div');
+                card.id = `deck-card-${el.num}`;
+                card.className = "flex flex-col items-center justify-center p-2.5 bg-slate-950 border border-slate-800 rounded-xl cursor-pointer hover:border-orange-500 transition hover:scale-105 active:scale-95";
+                if (puzzleSelectedElement && puzzleSelectedElement.num === el.num) {
+                    card.classList.add('ring-2', 'ring-orange-500', 'border-orange-500');
+                }
+                card.onclick = () => selectDeckElement(el);
+                card.innerHTML = `
+                    <div class="text-[9px] text-slate-500 font-mono leading-none">${el.num}</div>
+                    <div class="text-sm font-black text-white py-0.5 leading-none">${el.sym}</div>
+                    <div class="text-[8px] text-slate-400 font-bold truncate">${el.name}</div>
+                `;
+                deck.appendChild(card);
+            });
+        }
+
+        function selectDeckElement(el) {
+            puzzleSelectedElement = el;
+            
+            // Re-render deck cards to reflect highlighted border
+            document.querySelectorAll('#puzzle-deck > div').forEach(c => c.classList.remove('ring-2', 'ring-orange-500', 'border-orange-500'));
+            const card = document.getElementById(`deck-card-${el.num}`);
+            if (card) card.classList.add('ring-2', 'ring-orange-500', 'border-orange-500');
+        }
+
+        function placeElementInHole(targetEl) {
+            if (!puzzleSelectedElement) {
+                showModal("알림", "보관함에서 배치할 원소를 먼저 선택하세요!", "fa-circle-exclamation", "text-amber-400 bg-amber-500/10");
+                return;
+            }
+
+            const hole = document.getElementById(`puzzle-hole-${targetEl.num}`);
+
+            // Check if correct placement
+            if (puzzleSelectedElement.num === targetEl.num) {
+                // Correct!
+                puzzleScore += 20;
+                
+                // Remove from targets
+                puzzleTargetSlots = puzzleTargetSlots.filter(x => x.num !== targetEl.num);
+                // Remove from deck
+                puzzleDeckElements = puzzleDeckElements.filter(x => x.num !== targetEl.num);
+                
+                // Replace hole content with correct full element cell structure
+                hole.className = `flex flex-col justify-between p-1 rounded-lg text-left h-10 text-slate-100 ${targetEl.group} border-emerald-500/80 bg-emerald-500/20`;
+                hole.style.color = getGlowColor(targetEl.group);
+                hole.onclick = null; // Unclickable now
+                hole.innerHTML = `
+                    <div class="text-[7px] text-slate-400 leading-none">${targetEl.num}</div>
+                    <div class="text-center font-bold text-xs leading-none text-white">${targetEl.sym}</div>
+                    <div class="text-[6px] text-center font-semibold truncate text-slate-300 leading-none">${targetEl.name}</div>
+                `;
+
+                puzzleSelectedElement = null;
+
+                // Update UI progress
+                const successCount = 15 - puzzleTargetSlots.length;
+                document.getElementById('puzzle-success-count').textContent = successCount;
+                document.getElementById('puzzle-score-val').textContent = puzzleScore;
+                document.getElementById('puzzle-progress-bar').style.width = `${(successCount / 15) * 100}%`;
+
+                // Re-render Deck
+                renderPuzzleDeck();
+
+                if (puzzleTargetSlots.length === 0) {
+                    endPuzzle(true); // Complete success
+                }
+            } else {
+                // Wrong placement penalty
+                puzzleScore = Math.max(0, puzzleScore - 5);
+                document.getElementById('puzzle-score-val').textContent = puzzleScore;
+                
+                // Temporary error shake/red border effect on the hole clicked
+                hole.classList.add('border-rose-500', 'bg-rose-500/10');
+                setTimeout(() => {
+                    hole.classList.remove('border-rose-500', 'bg-rose-500/10');
+                }, 800);
+            }
+        }
+
+        function endPuzzle(isCompleted) {
+            clearInterval(puzzleTimer);
+            document.getElementById('puzzle-play').classList.add('hidden');
+            document.getElementById('puzzle-result').classList.remove('hidden');
+
+            const bonusTimePoints = isCompleted ? (puzzleTimeRemaining * 3) : 0;
+            const finalScore = puzzleScore + bonusTimePoints;
+            document.getElementById('puzzle-final-score').textContent = finalScore;
+
+            let msg = "";
+            if (isCompleted) {
+                msg = `성공적으로 주기율표 퍼즐을 완성하셨습니다! 남은 시간 보너스(+${bonusTimePoints})를 합산한 멋진 성적입니다. 🎉`;
+            } else {
+                msg = "시간이 부족했습니다! 다음번에는 조금 더 손을 빠르게 움직여서 주기율표 빈칸 지도를 완성해보세요. 🕒";
+            }
+            document.getElementById('puzzle-result-message').textContent = msg;
+        }
+
+
+        // ==================== TAB 4: CHEMISTRY LABORATORY SYSTEM ====================
+        function renderCabinet() {
+            const cabinet = document.getElementById('lab-cabinet-grid');
+            cabinet.innerHTML = '';
+
+            // Render common representative atoms to act as compound ingredients
+            const cabinetAtoms = [
+                ELEMENTS_DB.find(x => x.sym === "H"),
+                ELEMENTS_DB.find(x => x.sym === "C"),
+                ELEMENTS_DB.find(x => x.sym === "N"),
+                ELEMENTS_DB.find(x => x.sym === "O"),
+                ELEMENTS_DB.find(x => x.sym === "F"),
+                ELEMENTS_DB.find(x => x.sym === "Na"),
+                ELEMENTS_DB.find(x => x.sym === "Mg"),
+                ELEMENTS_DB.find(x => x.sym === "Al"),
+                ELEMENTS_DB.find(x => x.sym === "Si"),
+                ELEMENTS_DB.find(x => x.sym === "Cl"),
+                ELEMENTS_DB.find(x => x.sym === "Li"),
+                ELEMENTS_DB.find(x => x.sym === "Be")
+            ];
+
+            cabinetAtoms.forEach(el => {
+                if (!el) return;
+                const cell = document.createElement('button');
+                cell.className = "flex flex-col items-center justify-center p-3 bg-slate-950 border border-slate-800 rounded-xl hover:border-emerald-500 transition transform hover:scale-105 active:scale-95";
+                cell.onclick = () => addElementToBeaker(el.sym);
+                cell.innerHTML = `
+                    <div class="text-[9px] text-slate-500 font-mono">${el.num}</div>
+                    <div class="text-lg font-black text-white my-0.5">${el.sym}</div>
+                    <div class="text-[9px] text-slate-400 font-bold truncate">${el.name}</div>
+                `;
+                cabinet.appendChild(cell);
+            });
+        }
+
+        function addElementToBeaker(symbol) {
+            // Maximum elements capacity inside beaker
+            if (beakerElementsList.length >= 8) {
+                showModal("알림", "비커가 꽉 찼습니다! 먼저 원소를 결합하거나 비커를 비워 주세요.", "fa-whiskey-glass", "text-rose-400 bg-rose-500/10");
+                return;
+            }
+
+            beakerElementsList.push(symbol);
+            updateBeakerUI();
+        }
+
+        function removeElementFromBeaker(index) {
+            beakerElementsList.splice(index, 1);
+            updateBeakerUI();
+        }
+
+        function clearBeaker() {
+            beakerElementsList = [];
+            updateBeakerUI();
+            document.getElementById('lab-result-card').classList.add('hidden');
+            document.getElementById('lab-result-fail').classList.add('hidden');
+        }
+
+        function updateBeakerUI() {
+            const container = document.getElementById('beaker-elements');
+            const emptyState = document.getElementById('beaker-empty-state');
+
+            if (beakerElementsList.length === 0) {
+                container.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            container.innerHTML = '';
+
+            beakerElementsList.forEach((sym, index) => {
+                const elInfo = ELEMENTS_DB.find(x => x.sym === sym);
+                const bubble = document.createElement('div');
+                bubble.className = "relative group flex items-center justify-center w-14 h-14 rounded-full border-2 border-dashed bg-slate-900 shadow-md animate-pulse cursor-pointer hover:border-rose-500 hover:scale-110 transition duration-300";
+                bubble.style.borderColor = getGlowColor(elInfo.group);
+                bubble.style.animationDuration = `${2 + (index % 3)}s`;
+                bubble.onclick = () => removeElementFromBeaker(index);
+                
+                bubble.innerHTML = `
+                    <div class="text-center">
+                        <span class="block text-slate-200 font-black text-sm">${sym}</span>
+                        <span class="block text-[7px] text-slate-400 leading-none">${elInfo.name}</span>
+                    </div>
+                    <!-- Hover remove badge -->
+                    <div class="absolute -top-1 -right-1 w-4.5 h-4.5 rounded-full bg-rose-500 flex items-center justify-center text-[8px] text-white opacity-0 group-hover:opacity-100 transition shadow">
+                        <i class="fa-solid fa-xmark"></i>
+                    </div>
+                `;
+                container.appendChild(bubble);
+            });
+        }
+
+        function craftCompound() {
+            if (beakerElementsList.length === 0) {
+                showModal("알림", "비커에 원소를 먼저 투입해 주세요!", "fa-circle-exclamation", "text-amber-400 bg-amber-500/10");
+                return;
+            }
+
+            // Group input elements to calculate inventory count
+            const inputCount = {};
+            beakerElementsList.forEach(sym => {
+                inputCount[sym] = (inputCount[sym] || 0) + 1;
+            });
+
+            // Find matching compound recipe
+            let matchedCompound = null;
+
+            for (const recipe of LAB_RECIPES) {
+                const recipeKeys = Object.keys(recipe.elements);
+                const inputKeys = Object.keys(inputCount);
+
+                // Check key counts matches exactly
+                if (recipeKeys.length !== inputKeys.length) continue;
+
+                // Match element requirements
+                let matchAll = true;
+                for (const key of recipeKeys) {
+                    if (inputCount[key] !== recipe.elements[key]) {
+                        matchAll = false;
+                        break;
+                    }
+                }
+
+                if (matchAll) {
+                    matchedCompound = recipe;
+                    break;
+                }
+            }
+
+            // Print Result
+            const successCard = document.getElementById('lab-result-card');
+            const failCard = document.getElementById('lab-result-fail');
+
+            if (matchedCompound) {
+                successCard.classList.remove('hidden');
+                failCard.classList.add('hidden');
+
+                document.getElementById('lab-compound-name').textContent = `${matchedCompound.name} (${matchedCompound.formula})`;
+                document.getElementById('lab-compound-desc').textContent = matchedCompound.desc;
+
+                // Flash Beaker to bright green
+                const beaker = container = document.getElementById('beaker-elements').parentElement;
+                beaker.classList.add('border-emerald-500', 'shadow-emerald-500/20');
+                setTimeout(() => {
+                    beaker.classList.remove('border-emerald-500', 'shadow-emerald-500/20');
+                }, 1000);
+
+            } else {
+                successCard.classList.add('hidden');
+                failCard.classList.remove('hidden');
+                
+                // Flash Beaker to warning red
+                const beaker = container = document.getElementById('beaker-elements').parentElement;
+                beaker.classList.add('border-rose-500', 'shadow-rose-500/20');
+                setTimeout(() => {
+                    beaker.classList.remove('border-rose-500', 'shadow-rose-500/20');
+                }, 1000);
+            }
+        }
+    </script>
+</body>
+</html>
